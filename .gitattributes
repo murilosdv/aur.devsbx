@@ -1,0 +1,16 @@
+# Auto detect text files and normalize line endings to LF in the repo,
+# checked out as-is (matches core.autocrlf=input behavior on all platforms).
+* text=auto eol=lf
+
+# Read inside containers and by bash: always LF regardless of platform
+*.sh text eol=lf
+*.sql text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yaml text eol=lf
+Makefile text eol=lf
+
+# Windows-specific scripts must keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

@@ -1,0 +1,263 @@
+{
+  "realm": "aurorelabs",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "reader", "description": "Can read." },
+      { "name": "admin", "description": "Can do everything." }
+    ],
+    "client": {
+      "api": [
+        { "name": "editor", "description": "Can change data of the API." }
+      ]
+    }
+  },
+  "clients": [
+    {
+      "clientId": "api",
+      "name": "Archetypes API",
+      "enabled": true,
+      "bearerOnly": true,
+      "protocol": "openid-connect"
+    },
+    {
+      "clientId": "api-docs",
+      "name": "API documentation (Scalar)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [ "https://localhost:5001/*", "http://localhost:5000/*", "http://127.0.0.1:5000/*" ],
+      "webOrigins": [ "+" ],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "profile", "api.read", "api.write" ],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "api", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "aur-archetypes-api",
+      "name": "The archetypes API as a caller of the Orders dependency (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "orders.read" ]
+    },
+    {
+      "clientId": "caller-alice",
+      "name": "Machine caller: a reader (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "api.read", "api.write" ],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "api", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "caller-bob",
+      "name": "Machine caller: an editor and admin (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "api.read", "api.write" ],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "api", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "caller-carol",
+      "name": "Machine caller: a reader (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "api.read", "api.write" ],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "api", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "clientId": "caller-dave",
+      "name": "Machine caller: a reader (client credentials)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocol": "openid-connect",
+      "defaultClientScopes": [ "basic", "roles", "api.read", "api.write" ],
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "api", "id.token.claim": "false", "access.token.claim": "true" }
+        }
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "Adds the subject (sub) claim",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": { "access.token.claim": "true", "introspection.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "description": "Adds the realm roles (realm_access) and the client roles (resource_access) to the token",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": { "multivalued": "true", "claim.name": "realm_access.roles", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true" }
+        },
+        {
+          "name": "client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": { "multivalued": "true", "claim.name": "resource_access.${client_id}.roles", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "Adds the user name",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": { "user.attribute": "username", "claim.name": "preferred_username", "jsonType.label": "String", "access.token.claim": "true", "id.token.claim": "true" }
+        },
+        {
+          "name": "full name",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-full-name-mapper",
+          "config": { "access.token.claim": "true", "id.token.claim": "true" }
+        }
+      ]
+    },
+    {
+      "name": "api.read",
+      "description": "Read access to the API",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "api.write",
+      "description": "Write access to the API",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "orders.read",
+      "description": "Read access to the Orders service",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "email": "alice@example.com",
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Reader",
+      "credentials": [ { "type": "password", "value": "alice", "temporary": false } ],
+      "realmRoles": [ "reader" ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "email": "bob@example.com",
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Admin",
+      "credentials": [ { "type": "password", "value": "bob", "temporary": false } ],
+      "realmRoles": [ "admin" ],
+      "clientRoles": { "api": [ "editor" ] }
+    },
+    {
+      "username": "service-account-caller-alice",
+      "enabled": true,
+      "serviceAccountClientId": "caller-alice",
+      "realmRoles": [ "reader" ]
+    },
+    {
+      "username": "service-account-caller-bob",
+      "enabled": true,
+      "serviceAccountClientId": "caller-bob",
+      "realmRoles": [ "admin" ],
+      "clientRoles": { "api": [ "editor" ] }
+    },
+    {
+      "username": "service-account-caller-carol",
+      "enabled": true,
+      "serviceAccountClientId": "caller-carol",
+      "realmRoles": [ "reader" ]
+    },
+    {
+      "username": "service-account-caller-dave",
+      "enabled": true,
+      "serviceAccountClientId": "caller-dave",
+      "realmRoles": [ "reader" ]
+    }
+  ]
+}

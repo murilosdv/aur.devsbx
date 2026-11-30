@@ -1,0 +1,6 @@
+# What the services write (make docker-reset empties it)
+data/
+
+# Local secrets, never committed
+secrets.yaml
+.env

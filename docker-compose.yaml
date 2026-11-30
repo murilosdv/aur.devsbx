@@ -1,0 +1,139 @@
+name: devsbx
+
+x-labels: &labels
+  devsbx.role: infrastructure
+
+services:
+  sbx-postgres:
+    image: postgres:18-alpine
+    container_name: sbx-postgres
+    restart: no
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./config/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.service: postgres
+
+  sbx-keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    container_name: sbx-keycloak
+    restart: no
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_ENABLED: "true"
+      # Memory: the default heap is 70% of the machine; this one is a small fixed size, one node (no clustering cache) and a light JIT.
+      JAVA_OPTS_KC_HEAP: "-Xms64m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:TieredStopAtLevel=1 -Xss512k"
+      KC_CACHE: local
+      # The issuer of every token, whoever asks. The endpoints other containers call follow the name they used (sbx-keycloak:8080).
+      KC_HOSTNAME: http://127.0.0.1:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./config/keycloak/import:/opt/keycloak/data/import:ro
+      - ./data/keycloak/h2:/opt/keycloak/data/h2
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.service: keycloak
+
+  sbx-mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: sbx-mailpit
+    restart: no
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.service: mailpit
+
+  sbx-sonarqube:
+    image: sonarqube:community
+    container_name: sbx-sonarqube
+    profiles: [sonar]
+    restart: no
+    depends_on:
+      sbx-postgres:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sbx-postgres:5432/sonar
+      SONAR_JDBC_USERNAME: postgres
+      SONAR_JDBC_PASSWORD: postgres
+      # Elasticsearch would otherwise need vm.max_map_count set in WSL.
+      SONAR_SEARCH_JAVAADDITIONALOPTS: -Dnode.store.allow_mmap=false
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.service: sonarqube
+
+  sbx-aspire:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.5
+    container_name: sbx-aspire
+    restart: no
+    environment:
+      # No sign-in, local only. Apps send OTLP over gRPC to 127.0.0.1:4317 (sbx-aspire:18889 in the network).
+      ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports:
+      - "18888:18888"
+      - "4317:18889"
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.service: aspire
+
+networks:
+  devsbx:
+    name: devsbx
+    driver: bridge
+
+volumes:
+  postgres-data:
+    name: devsbx-postgres
+  sonarqube-data:
+    name: devsbx-sonarqube-data
+  sonarqube-extensions:
+    name: devsbx-sonarqube-extensions
