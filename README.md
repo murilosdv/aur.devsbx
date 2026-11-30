@@ -46,7 +46,7 @@ SonarQube is off by default. To use it:
 
 1. Start it and create its database once: `docker compose --profile sonar up -d`, then `make postgres-init`. It takes a minute; sign in at [http://127.0.0.1:9000](http://127.0.0.1:9000) (`admin` / `admin`, changed on first login).
 2. Make a token for the project in **My Account > Security**, one per project so a leak is rotated on its own, and put it in the `.env` of the project as `SONAR_TOKEN` (the `.env.example` of the project has the placeholder). The projects next to it do this already; for another project, export it in the shell.
-3. Install the scanner once:
+3. The scanner: the projects next to it bring it as a local .NET tool (`.config/dotnet-tools.json`), and `make sonar` restores it. For another project, install it once:
 
 ```
 dotnet tool install --global dotnet-sonarscanner
