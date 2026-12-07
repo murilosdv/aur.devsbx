@@ -5,7 +5,7 @@ x-labels: &labels
 
 services:
   sbx-postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     container_name: sbx-postgres
     restart: no
     environment:
@@ -61,7 +61,7 @@ services:
       devsbx.service: keycloak
 
   sbx-mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.34
     container_name: sbx-mailpit
     restart: no
     ports:
@@ -110,7 +110,7 @@ services:
       devsbx.service: sonarqube
 
   sbx-aspire:
-    image: mcr.microsoft.com/dotnet/aspire-dashboard:9.5
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6
     container_name: sbx-aspire
     restart: no
     environment:
