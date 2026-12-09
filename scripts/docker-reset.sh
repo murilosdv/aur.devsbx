@@ -42,9 +42,8 @@ if [ "$prune" = "1" ]; then
     volumes=$(docker_cmd volume ls -q)
     [ -z "$volumes" ] || docker_cmd volume rm -f $volumes
 
-    docker_cmd network prune -f
+    # Also the networks and the build cache; named volumes are not "unused" to it, so they went above.
     docker_cmd system prune -af --volumes
-    docker_cmd builder prune -af
 else
     # Everything compose created for the project: containers (every profile), its volumes, the network and the images of its services.
     docker_cmd compose --profile '*' down --rmi all --volumes --remove-orphans
