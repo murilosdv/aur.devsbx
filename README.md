@@ -7,6 +7,7 @@ aur.devsbx/
   docker-compose.yaml
   config/<service>/        what a service reads, kept in the repo and never reset: keycloak/import, postgres/init
   data/<service>/          what a service writes, thrown away by make docker-reset: keycloak/h2
+  claude/                  the Claude Code plugin aur (agent and skills for services made from the API archetype); this repository is its marketplace
 ```
 
 ```
@@ -37,7 +38,6 @@ Apps authenticate with PKCE, client credentials or an API key. The realm has a c
 
 - `api-docs`: authorization code with PKCE, for the documentation page and any app with a person signing in. Users `alice` (reader) and `bob` (admin and editor), with the password equal to the name.
 - `caller-alice`, `caller-bob`, `caller-carol`, `caller-dave`: client credentials, secret `local-dev-secret`. Roles are on the service accounts: `reader` for alice, carol and dave; `admin` and the client role `api:editor` for bob.
-- `aur-archetypes-api`: client credentials, secret `local-dev-secret`, scope `orders.read`. The archetype API asking for tokens to call a dependency.
 - `api`: the bearer-only audience. All callers get the scopes `api.read` and `api.write`. There is no password grant.
 
 The projects' tests assume this realm.
@@ -92,5 +92,8 @@ Use `127.0.0.1`, not `localhost`. If the build fails between `begin` and `end`, 
 - `make sonar-down`: removes only the SonarQube container, when you are done reading the result; the rest of the devsbx keeps running.
 - `make docker-up [PROFILE=sonar]`: starts the devsbx and waits until it is healthy (the same as `docker compose up -d --wait`, also from Windows through WSL); `PROFILE=sonar` adds SonarQube.
 - From a project next to it (`aur.foundation`, `aur.archetypes.api`): `make sbx-up` and `make sbx-down` call `docker-up` and `docker-down` here, so the devsbx stays its own compose project.
-- `make docker-down`: stops and removes (volumes, images and networks stay) only the containers named `sbx-*` and `aur-*`; `PREFIX="app,another"` adds more.
-- `make docker-stop-containers`: stops (does not remove) the running containers named `sbx-*` and `aur-*`. `make docker-stop-containers PREFIX="app,another"` adds `app-*` and `another-*`.
+- `make docker-down`: stops (does not remove) only the containers named `sbx-*` and `aur-*`. `PREFIX="app,another"` adds `app-*` and `another-*`; `REMOVE=Y` also removes them (volumes, images and networks stay).
+
+## Claude Code
+
+This repository is the Claude Code marketplace `aurore`, with one plugin, `aur`: the agent and skills that start a service from the API archetype and grow it (`/aur:reset`, `/aur:add-endpoint`, `/aur:check` and the rest). Install it once, in any Claude Code session, with `/plugin install aur --marketplace murilosdv/aur.devsbx`, and take later changes with `/plugin marketplace update aurore`. See [`claude/`](./claude/README.md).

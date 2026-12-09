@@ -46,18 +46,6 @@
       ]
     },
     {
-      "clientId": "aur-archetypes-api",
-      "name": "The archetypes API as a caller of the Orders dependency (client credentials)",
-      "enabled": true,
-      "publicClient": false,
-      "secret": "local-dev-secret",
-      "serviceAccountsEnabled": true,
-      "standardFlowEnabled": false,
-      "directAccessGrantsEnabled": false,
-      "protocol": "openid-connect",
-      "defaultClientScopes": [ "basic", "roles", "orders.read" ]
-    },
-    {
       "clientId": "caller-alice",
       "name": "Machine caller: a reader (client credentials)",
       "enabled": true,
@@ -202,12 +190,6 @@
     {
       "name": "api.write",
       "description": "Write access to the API",
-      "protocol": "openid-connect",
-      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
-    },
-    {
-      "name": "orders.read",
-      "description": "Read access to the Orders service",
       "protocol": "openid-connect",
       "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
     }

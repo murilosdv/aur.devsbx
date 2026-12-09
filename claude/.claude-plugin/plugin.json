@@ -1,0 +1,11 @@
+{
+  "name": "aur",
+  "displayName": "Aurore API archetype",
+  "description": "Start a service from aur.archetypes.api and grow it the archetype's way: reset, endpoints, entities, errors, settings, HTTP dependencies, tests and a pre-commit check.",
+  "author": {
+    "name": "Aurore Development",
+    "url": "https://github.com/murilosdv"
+  },
+  "repository": "https://github.com/murilosdv/aur.devsbx",
+  "keywords": ["aurore", "dotnet", "aspnetcore", "archetype"]
+}

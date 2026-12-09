@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "aurore",
+  "description": "Claude Code plugins for the Aurore projects.",
+  "owner": {
+    "name": "Aurore Development",
+    "url": "https://github.com/murilosdv"
+  },
+  "plugins": [
+    {
+      "name": "aur",
+      "description": "Start a service from aur.archetypes.api and grow it the archetype's way: reset, endpoints, entities, errors, settings, HTTP dependencies, tests and a pre-commit check.",
+      "source": "./claude",
+      "category": "development"
+    }
+  ]
+}
