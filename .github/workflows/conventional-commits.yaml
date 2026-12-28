@@ -1,0 +1,28 @@
+name: Conventional commits
+
+# On its own so that editing the pull request title re-runs only this check: in pr-check.yaml an edit would re-run the
+# other jobs as skipped, and a skipped required check counts as passed. The rule is the foundation's shared action.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commit:
+    name: Conventional commit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate the pull request title and commit messages
+        uses: murilosdv/aur.foundation/.github/actions/conventional-commits@main
+        with:
+          base-sha: ${{ github.event.pull_request.base.sha }}
+          head-sha: ${{ github.event.pull_request.head.sha }}
+          title: ${{ github.event.pull_request.title }}
