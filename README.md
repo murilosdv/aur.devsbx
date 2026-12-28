@@ -6,7 +6,6 @@ Development infrastructure shared by every project in `d:\dev`: one of each, nev
 aur.devsbx/
   docker-compose.yaml
   config/<service>/        what a service reads, kept in the repo and never reset: keycloak/import, postgres/init
-  data/<service>/          what a service writes, thrown away by make docker-reset: keycloak/h2
   claude/                  the Claude Code plugin aur (agent and skills for services made from the API archetype); this repository is its marketplace
 ```
 
@@ -23,7 +22,7 @@ Services have `restart: no` on purpose: nothing runs unless asked for. After a r
 | [PostgreSQL 19](https://hub.docker.com/_/postgres) | `sbx-postgres` | `127.0.0.1:5432`, `postgres` / `postgres` (`sbx-postgres:5432` in the network) | One server, one database per project. Use `127.0.0.1`, not `localhost` (resolves to `::1` first; WSL does not forward IPv6). Data is in the volume `devsbx-postgres`, because Postgres cannot chmod a Windows folder mounted in WSL. |
 | [Keycloak 26.8](https://quay.io/repository/keycloak/keycloak) | `sbx-keycloak` | [http://127.0.0.1:8080](http://127.0.0.1:8080) (`sbx-keycloak:8080` in the network) | Admin `admin` / `admin`. The realm `aurorelabs` is imported the first time. |
 | [Mailpit 1.34](https://hub.docker.com/r/axllent/mailpit) | `sbx-mailpit` | SMTP `127.0.0.1:1025` (`sbx-mailpit:1025` in the network), inbox at [http://127.0.0.1:8025](http://127.0.0.1:8025) | Takes every email and delivers none, so you read what an application sent. No sign-in, no encryption. |
-| [SonarQube Community Build](https://hub.docker.com/_/sonarqube) | `sbx-sonarqube` | [http://127.0.0.1:9000](http://127.0.0.1:9000), `admin` / `admin` (changed on first login) | Static analysis. **Off by default:** `docker compose --profile sonar up -d`. Uses database `sonar` on the shared Postgres, created by `config/postgres/init/01-databases.sql`, run by `make postgres-init` (also needed on an existing volume). Analyse a project with `dotnet-sonarscanner` and a token made in the UI. |
+| [SonarQube Community Build](https://hub.docker.com/_/sonarqube) | `sbx-sonarqube` | [http://127.0.0.1:9000](http://127.0.0.1:9000), `admin` / `DevSbx-Admin-1`, set by `sbx-configure` | Static analysis. **Off by default:** `docker compose --profile sonar up -d`. Uses database `sonar` on the shared Postgres, created by `config/postgres/init/01-databases.sql`, which `sbx-prepare` runs each time SonarQube starts. Analyse a project with `dotnet-sonarscanner` and a token made in the UI. |
 
 **One issuer.** Keycloak has a fixed public URL (`KC_HOSTNAME=http://127.0.0.1:8080`), so every token says `iss=http://127.0.0.1:8080/realms/aurorelabs` whoever asked. From the host use `127.0.0.1:8080`; from a container use `sbx-keycloak:8080` to fetch metadata and keys (`IdentityProvider__AuthorityUrl`). Use `127.0.0.1`, not `localhost`.
 
@@ -46,7 +45,7 @@ The projects' tests assume this realm.
 
 SonarQube is off by default. To use it:
 
-1. Start it and create its database once: `docker compose --profile sonar up -d`, then `make postgres-init`. It takes a minute; sign in at [http://127.0.0.1:9000](http://127.0.0.1:9000) (`admin` / `admin`, changed on first login).
+1. Start it: `docker compose --profile sonar up -d`; its database is created on the way. It takes a minute; sign in at [http://127.0.0.1:9000](http://127.0.0.1:9000) (`admin` / `admin`, changed on first login).
 2. Make a token for the project in **My Account > Security**, one per project so a leak is rotated on its own, and put it in the `.env` of the project as `SONAR_TOKEN` (the `.env.example` of the project has the placeholder). The projects next to it do this already; for another project, export it in the shell.
 3. The scanner: the projects next to it bring it as a local .NET tool (`.config/dotnet-tools.json`), and `make sonar` restores it. For another project, install it once:
 
@@ -86,9 +85,8 @@ Use `127.0.0.1`, not `localhost`. If the build fails between `begin` and `end`, 
 
 ## Make
 
-- `make postgres-init`: runs every script in `config/postgres/init` on `sbx-postgres`.
-- `make docker-reset`: removes only what belongs to devsbx (the compose project and its `sbx-*` containers, its volumes, the `devsbx` network and the images of its services) and everything in `data/` (the Keycloak H2 database). Other containers, images and volumes stay; so does `config/` (realm import, Postgres scripts). Asks for confirmation; `FORCE=1` skips it.
-- `make docker-reset PRUNE=1`: removes every container, image, volume, network and build cache in Docker, devsbx or not, and `data/`.
+- `make docker-reset`: removes only what belongs to devsbx (the compose project and its `sbx-*` containers, its volumes, the `devsbx` network and the images of its services) which hold what the services write (the Postgres databases, the Keycloak H2 database, the SonarQube data). Other containers, images and volumes stay; so does `config/` (realm import, Postgres scripts). Asks for confirmation; `FORCE=1` skips it.
+- `make docker-reset PRUNE=1`: removes every container, image, volume, network and build cache in Docker, devsbx or not.
 - `make sonar-down`: removes only the SonarQube container, when you are done reading the result; the rest of the devsbx keeps running.
 - `make docker-up [PROFILE=sonar]`: starts the devsbx and waits until it is healthy (the same as `docker compose up -d --wait`, also from Windows through WSL); `PROFILE=sonar` adds SonarQube.
 - From a project next to it (`aur.foundation`, `aur.archetypes.api`): `make sbx-up` and `make sbx-down` call `docker-up` and `docker-down` here, so the devsbx stays its own compose project.

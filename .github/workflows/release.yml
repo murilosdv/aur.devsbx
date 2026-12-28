@@ -1,0 +1,104 @@
+# Checks the devsbx on every pull request, and on every push to main that changes what aurore downloads
+# (docker-compose.yaml, config/) publishes it as a release: devsbx.zip with only those, versioned YYYY.N.
+name: release
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - docker-compose.yaml
+      - config/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose file
+        run: docker compose --profile '*' config --quiet
+
+      - name: Labels aurore relies on
+        run: |
+          docker compose --profile '*' config --format json > compose.json
+
+          # devsbx.service names are unique.
+          jq -e '[.services[].labels["devsbx.service"] // empty] | length == (unique | length)' compose.json > /dev/null \
+            || { echo "::error::Two services share a devsbx.service name."; exit 1; }
+
+          # Exactly one service is the configure step.
+          jq -e '[.services[] | select(.labels["devsbx.step"] == "configure")] | length == 1' compose.json > /dev/null \
+            || { echo "::error::There must be exactly one service labelled devsbx.step: configure."; exit 1; }
+
+          # devsbx.admin.user and devsbx.admin.password come together.
+          jq -e '[.services[].labels // {} | (has("devsbx.admin.user") == has("devsbx.admin.password"))] | all' compose.json > /dev/null \
+            || { echo "::error::A service has devsbx.admin.user without devsbx.admin.password, or the other way round."; exit 1; }
+
+          # Every configure script is named after a devsbx service.
+          for script in config/configure/*.sh; do
+            service=$(basename "$script" .sh)
+            jq -e --arg service "$service" '[.services[].labels["devsbx.service"]] | index($service) != null' compose.json > /dev/null \
+              || { echo "::error file=$script::No service has devsbx.service: $service."; exit 1; }
+          done
+
+      - name: Scripts
+        run: shellcheck config/configure/*.sh
+
+      - name: JSON files
+        run: find config -name '*.json' -print0 | xargs -0 -n1 jq empty
+
+      - name: Start every service
+        run: |
+          docker compose --profile sonar up --detach --wait
+          docker compose run --rm sbx-configure
+
+      - name: SonarQube takes the devsbx admin password
+        run: |
+          user=$(jq -r '.services["sbx-sonarqube"].labels["devsbx.admin.user"]' compose.json)
+          password=$(jq -r '.services["sbx-sonarqube"].labels["devsbx.admin.password"]' compose.json)
+          curl -fs -u "$user:$password" http://127.0.0.1:9000/api/authentication/validate | jq -e '.valid == true' > /dev/null \
+            || { echo "::error::SonarQube refused the devsbx admin password."; exit 1; }
+
+      - name: Logs
+        if: failure()
+        run: docker compose --profile '*' logs --no-color
+
+      - name: Stop
+        if: always()
+        run: docker compose --profile '*' down --volumes
+
+  release:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        id: version
+        run: |
+          year=$(date -u +%Y)
+          last=$(git tag --list "v$year.*" | sed "s/^v$year\.//" | sort -n | tail -1)
+          echo "version=$year.$(( ${last:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Package
+        run: zip -r devsbx.zip docker-compose.yaml config
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "v$VERSION" devsbx.zip --target "$GITHUB_SHA" --title "devsbx $VERSION" --generate-notes
