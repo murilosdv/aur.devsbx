@@ -8,6 +8,9 @@ The devsbx belongs to the machine, not to a project. [aurore](https://github.com
 aurore devsbx up postgres        start services (in a project: those its .aurore lists)
 aurore devsbx status             every service, its state, health and ports, and the release in use
 aurore devsbx update             take the latest release; running services are recreated, data is kept
+aurore devsbx export             save chosen databases and realms to ~/.aurore/export
+aurore devsbx import             put an export back
+aurore devsbx reset [services]   delete those services' containers and data (all of the devsbx without names)
 ```
 
 A project lists the services it needs in its `.aurore` (`"devsbx": ["postgres", "sonarqube"]`); `aurore devsbx services` chooses them.
@@ -17,6 +20,7 @@ aur.devsbx/
   docker-compose.yaml        the services, in sections: databases, identity, email, code quality, observability, steps
   config/<service>/          what a service reads: keycloak/import, postgres/init
   config/configure/          one script per service, run after it starts
+  version.json               the release version (semver), and what breaks in a major one
   .github/workflows/         checks every pull request; publishes a release from main
 ```
 
@@ -34,9 +38,13 @@ Services have `restart: no` on purpose: nothing runs unless asked for. After a r
 
 **One issuer.** Keycloak has a fixed public URL (`KC_HOSTNAME=http://127.0.0.1:8080`), so every token says `iss=http://127.0.0.1:8080/realms/aurorelabs` whoever asked. From the host use `127.0.0.1:8080`; from a container use `sbx-keycloak:8080` to fetch metadata and keys (`IdentityProvider__AuthorityUrl`). Use `127.0.0.1`, not `localhost`.
 
-**A new major PostgreSQL version** (18 to 19) does not start on the old data: each major keeps its data in its own folder of the volume (`18/docker`, `19/docker`) and the image refuses to start while the old one is there. Dump what you want to keep (`docker exec sbx-postgres pg_dump -U postgres -Fc sonar > sonar.dump`), move the old folder out of the way (or `aurore devsbx reset`, which deletes the whole devsbx), start the new version, which runs `config/postgres/init` again, and restore (`pg_restore -U postgres -d sonar --clean --if-exists --no-owner`). Project databases need no dump: migrations and tests create them. Do not use a `pg_upgrade` image built on Debian: Alpine uses musl, and the cluster it creates carries glibc collation versions.
+A project that runs its own containers joins the network `devsbx` and reaches the services by container name (`sbx-postgres:5432`, `sbx-keycloak:8080`).
 
-The network is `devsbx`, shared by every container: they reach each other by name (`sbx-postgres`, `sbx-keycloak`). Containers are named `sbx-*`, the compose project is `devsbx`: `docker ps --filter label=devsbx.role=infrastructure`.
+## Export and import
+
+`aurore devsbx export` asks which services to export (Postgres, Keycloak), then which of their databases or realms, and writes one file to `~/.aurore/export`: `devsbx-<date>.aurbkp`, a zip with a `manifest.json`, a `.sql` dump per database (with the roles) and a `.json` per realm (with its users). SonarQube's data is the database `sonar`. Keycloak stops while its realms are read. Mailpit is not exported: it keeps no volume, so its emails are gone on every recreate anyway.
+
+`aurore devsbx import` asks which export and which of its parts, then replaces them: a database is dropped and created again, a realm is replaced. The dumps are plain SQL, so they load into a newer Postgres; that is how a major update keeps its data.
 
 ## Steps
 
@@ -88,7 +96,13 @@ Use `127.0.0.1`, not `localhost`. If the build fails between `begin` and `end`, 
 
 ## Releases
 
-Every push to `main` that changes `docker-compose.yaml` or `config/` publishes a release `vYYYY.N` (`v2026.1`, `v2026.2`, …) with `devsbx.zip`, holding only those. Before that, and on every pull request, the workflow checks the compose file, the labels above, the scripts (shellcheck) and the JSON files, then starts every service, runs the configure step and signs in to SonarQube with the admin password.
+Every push to `main` that changes `docker-compose.yaml`, `config/` or `version.json` publishes the release `v<version>` from `version.json`, with `devsbx.zip` holding only those. The version is semver:
+
+- **major**: data does not survive a plain update (a new major Postgres, a volume that moves). `breaking` says what, and `aurore devsbx update` shows it and offers, one question at a time, to export, reset, update and import.
+- **minor**: a service or a step added.
+- **patch**: a script or a setting fixed.
+
+A pull request that changes `docker-compose.yaml` or `config/` must raise the version, and a major one must fill `breaking` (only a major one may). The workflow also checks the compose file, the labels above, the scripts (shellcheck) and the JSON files, then starts every service, runs the configure step and signs in to SonarQube with the admin password.
 
 To work on the devsbx itself, point aurore at your clone; every devsbx command then warns that it is local:
 

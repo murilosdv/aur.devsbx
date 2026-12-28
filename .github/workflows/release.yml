@@ -1,5 +1,6 @@
 # Checks the devsbx on every pull request, and on every push to main that changes what aurore downloads
-# (docker-compose.yaml, config/) publishes it as a release: devsbx.zip with only those, versioned YYYY.N.
+# (docker-compose.yaml, config/, version.json) publishes it as a release: devsbx.zip with only those,
+# tagged v<version> from version.json (semver). A major version needs its "breaking" line.
 name: release
 
 on:
@@ -9,6 +10,7 @@ on:
     paths:
       - docker-compose.yaml
       - config/**
+      - version.json
 
 permissions:
   contents: read
@@ -23,6 +25,39 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          version=$(jq -r '.version' version.json)
+          breaking=$(jq -r '.breaking // ""' version.json)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
+            || { echo "::error file=version.json::version must be MAJOR.MINOR.PATCH, not $version."; exit 1; }
+
+          # What the base had, when it had a version.json (a new branch or the first push has none).
+          previous=""
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]] && git cat-file -e "$BASE:version.json" 2>/dev/null; then
+            previous=$(git show "$BASE:version.json" | jq -r '.version')
+          fi
+
+          if [[ -n "$previous" ]]; then
+            if git diff --quiet "$BASE" HEAD -- docker-compose.yaml config; then
+              exit 0
+            fi
+            [[ "$version" != "$previous" ]] \
+              || { echo "::error file=version.json::docker-compose.yaml or config/ changed: bump the version (now $version)."; exit 1; }
+            [[ "$(printf '%s\n%s\n' "$previous" "$version" | sort -V | tail -1)" == "$version" ]] \
+              || { echo "::error file=version.json::$version is lower than $previous."; exit 1; }
+            if [[ "${version%%.*}" != "${previous%%.*}" && -z "$breaking" ]]; then
+              echo "::error file=version.json::$version is a major update: say what breaks in \"breaking\"."; exit 1
+            fi
+          fi
+          if [[ "${version%%.*}" == "${previous%%.*}" && -n "$breaking" ]]; then
+            echo "::error file=version.json::\"breaking\" is only for a major update; empty it for $version."; exit 1
+          fi
 
       - name: Compose file
         run: docker compose --profile '*' config --quiet
@@ -54,7 +89,7 @@ jobs:
         run: shellcheck config/configure/*.sh
 
       - name: JSON files
-        run: find config -name '*.json' -print0 | xargs -0 -n1 jq empty
+        run: find config version.json -name '*.json' -print0 | xargs -0 -n1 jq empty
 
       - name: Start every service
         run: |
@@ -90,14 +125,19 @@ jobs:
       - name: Version
         id: version
         run: |
-          year=$(date -u +%Y)
-          last=$(git tag --list "v$year.*" | sed "s/^v$year\.//" | sort -n | tail -1)
-          echo "version=$year.$(( ${last:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+          version=$(jq -r '.version' version.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse --quiet --verify "refs/tags/v$version" > /dev/null; then
+            echo "v$version is already released: nothing to publish."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Package
-        run: zip -r devsbx.zip docker-compose.yaml config
+        if: steps.version.outputs.exists != 'true'
+        run: zip -r devsbx.zip docker-compose.yaml config version.json
 
       - name: Publish
+        if: steps.version.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}

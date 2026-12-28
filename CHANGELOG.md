@@ -1,12 +1,18 @@
 # Changelog
 
-What changes for whoever runs the devsbx, one entry per release. Releases are published from `main` (see [Releases](./README.md#releases)), newest first, as `vYYYY.N`.
+What changes for whoever runs the devsbx, one entry per release. Releases are published from `main` (see [Releases](./README.md#releases)), newest first, as `v<major>.<minor>.<patch>` (see [Releases](./README.md#releases) for what each means).
 
 A pull request that changes the devsbx adds its lines under `## [Unreleased]`; once the release is published, that heading becomes its version and date. Only what someone using the devsbx would notice: a service added, removed or upgraded, a port, a password, a behavior. Not the workflow, the docs or the repository itself.
 
 ## [Unreleased]
 
 ---
+
+## [1.0.0] - 2026-12-28
+
+### Changed
+
+- Releases are versioned semver from `version.json`, which `devsbx.zip` now carries; a major release says what breaks in `breaking`. `v2026.1` is the last date-based one.
 
 ## [2026.1] - 2026-12-28
 
