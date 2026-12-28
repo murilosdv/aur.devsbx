@@ -3,7 +3,13 @@ name: devsbx
 x-labels: &labels
   devsbx.role: infrastructure
 
+# The SonarQube admin password: sbx-configure sets it in place of admin/admin, so the first sign-in asks for no change.
+# Local and for development only, like the Postgres one.
+x-sonarqube-admin-password: &sonarqube-admin-password DevSbx-Admin-1
+
 services:
+  ### Databases
+
   sbx-postgres:
     image: postgres:19-alpine
     container_name: sbx-postgres
@@ -27,6 +33,8 @@ services:
       <<: *labels
       devsbx.service: postgres
 
+  ### Identity
+
   sbx-keycloak:
     image: quay.io/keycloak/keycloak:26.8
     container_name: sbx-keycloak
@@ -46,8 +54,9 @@ services:
     ports:
       - "8080:8080"
     volumes:
+      # A named volume on the data folder of the image, so it belongs to the keycloak user; a folder of the host created by Docker would be root's.
+      - keycloak-data:/opt/keycloak/data
       - ./config/keycloak/import:/opt/keycloak/data/import:ro
-      - ./data/keycloak/h2:/opt/keycloak/data/h2
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
       interval: 5s
@@ -59,6 +68,8 @@ services:
     labels:
       <<: *labels
       devsbx.service: keycloak
+
+  ### Email
 
   sbx-mailpit:
     image: axllent/mailpit:v1.34
@@ -78,14 +89,16 @@ services:
       <<: *labels
       devsbx.service: mailpit
 
+  ### Code quality
+
   sbx-sonarqube:
     image: sonarqube:community
     container_name: sbx-sonarqube
     profiles: [sonar]
     restart: no
     depends_on:
-      sbx-postgres:
-        condition: service_healthy
+      sbx-prepare:
+        condition: service_completed_successfully
     environment:
       SONAR_JDBC_URL: jdbc:postgresql://sbx-postgres:5432/sonar
       SONAR_JDBC_USERNAME: postgres
@@ -108,6 +121,10 @@ services:
     labels:
       <<: *labels
       devsbx.service: sonarqube
+      devsbx.admin.user: admin
+      devsbx.admin.password: *sonarqube-admin-password
+
+  ### Observability
 
   sbx-aspire:
     image: mcr.microsoft.com/dotnet/aspire-dashboard:13.6
@@ -125,12 +142,64 @@ services:
       <<: *labels
       devsbx.service: aspire
 
+  ### Steps: no devsbx.service label, so they are not services to choose; each is safe to run again.
+
+  # Before the services: runs every script in config/postgres/init on the shared Postgres each time a service that
+  # needs it starts, so its database exists even on a volume made before the script.
+  sbx-prepare:
+    image: postgres:19-alpine
+    container_name: sbx-prepare
+    restart: no
+    depends_on:
+      sbx-postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: sbx-postgres
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    volumes:
+      - ./config/postgres/init:/scripts:ro
+    entrypoint: ["sh", "-c", "for script in /scripts/*.sql; do psql -v ON_ERROR_STOP=1 -q -f \"$$script\" || exit 1; done"]
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+
+  # After the services: "docker compose run sbx-configure [service...]" runs config/configure/<service>.sh for each
+  # service named, or every script when none is; a script skips a service that is not running. aurore runs it after
+  # it starts services. The profile keeps it out of a plain docker compose up.
+  sbx-configure:
+    image: curlimages/curl:8.17.0
+    container_name: sbx-configure
+    profiles: [steps]
+    restart: no
+    environment:
+      SONARQUBE_ADMIN_PASSWORD: *sonarqube-admin-password
+    volumes:
+      - ./config/configure:/scripts:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        [ $$# -eq 0 ] && set -- $$(cd /scripts && ls *.sh | sed 's/[.]sh$$//')
+        for service in "$$@"; do
+          if [ -f "/scripts/$$service.sh" ]; then sh "/scripts/$$service.sh" || exit 1; fi
+        done
+      - sbx-configure
+    networks:
+      - devsbx
+    labels:
+      <<: *labels
+      devsbx.step: configure
+
 networks:
   devsbx:
     name: devsbx
     driver: bridge
 
 volumes:
+  keycloak-data:
+    name: devsbx-keycloak-data
   postgres-data:
     name: devsbx-postgres
   sonarqube-data:
