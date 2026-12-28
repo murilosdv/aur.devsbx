@@ -5,12 +5,12 @@ Development infrastructure shared by every project: one of each, never one per p
 The devsbx belongs to the machine, not to a project. [aurore](https://github.com/murilosdv/aur.cli) downloads its latest release to `~/.aurore/devsbx` the first time a command needs it, and drives it from any folder:
 
 ```
-aurore devsbx up postgres        start services (in a project: those its .aurore lists)
+aurore devsbx up [services]      start the services named; without names, those the project's .aurore lists
 aurore devsbx status             every service, its state, health and ports, and the release in use
 aurore devsbx update             take the latest release; running services are recreated, data is kept
 aurore devsbx export             save chosen databases and realms to ~/.aurore/export
-aurore devsbx import             put an export back
-aurore devsbx reset [services]   delete those services' containers and data (all of the devsbx without names)
+aurore devsbx import [file]      put an export back; without a file, asks which
+aurore devsbx reset [services]   delete the services named, with their data; without names, the whole devsbx
 ```
 
 A project lists the services it needs in its `.aurore` (`"devsbx": ["postgres", "sonarqube"]`); `aurore devsbx services` chooses them.
