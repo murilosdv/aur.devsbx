@@ -98,3 +98,8 @@ aurore devsbx use remote         back to the releases
 ```
 
 Without aurore, from a clone: `docker compose --profile sonar up -d --wait`, then `docker compose run --rm sbx-configure`.
+
+## Project
+
+- [Changelog](./CHANGELOG.md)
+- [License](./LICENSE) ([MIT](https://mit-license.org))
